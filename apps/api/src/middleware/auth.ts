@@ -59,6 +59,17 @@ function extractBearer(req: Request): string | null {
   return typeof cookieToken === 'string' && cookieToken ? cookieToken : null;
 }
 
+async function ensureEphemeralUserIfServerless(user: AuthUser): Promise<void> {
+  if (!env.isVercel || !env.usePglite) return;
+  const db = await getDb();
+  await db.query(
+    `INSERT INTO users (id, email, password_hash, full_name, role)
+     VALUES ($1, $2, 'ephemeral:jwt-verified', $3, $4)
+     ON CONFLICT (id) DO NOTHING`,
+    [user.id, user.email, user.fullName, user.role]
+  );
+}
+
 export async function optionalAuth(
   req: Request,
   _res: Response,
@@ -70,12 +81,14 @@ export async function optionalAuth(
   try {
     const decoded = jwt.verify(token, env.jwtAccessSecret) as JwtPayload;
     if (decoded.type !== 'access') return next();
-    req.user = {
+    const userObj: AuthUser = {
       id: decoded.sub,
       email: decoded.email,
       role: decoded.role,
       fullName: decoded.fullName,
     };
+    await ensureEphemeralUserIfServerless(userObj);
+    req.user = userObj;
   } catch {
     // Ignore invalid optional token
   }
@@ -100,7 +113,7 @@ export async function requireAuth(
       return next(new AppError(401, 'INVALID_TOKEN', 'Invalid token type'));
     }
     const db = await getDb();
-    const userRes = await db.query<{
+    let userRes = await db.query<{
       id: string;
       email: string;
       role: UserRole;
@@ -109,6 +122,23 @@ export async function requireAuth(
     }>('SELECT id, email, role, full_name, is_active FROM users WHERE id = $1', [
       decoded.sub,
     ]);
+    if (!userRes.rows[0] && env.isVercel && env.usePglite) {
+      await ensureEphemeralUserIfServerless({
+        id: decoded.sub,
+        email: decoded.email,
+        role: decoded.role,
+        fullName: decoded.fullName,
+      });
+      userRes = await db.query<{
+        id: string;
+        email: string;
+        role: UserRole;
+        full_name: string;
+        is_active: boolean;
+      }>('SELECT id, email, role, full_name, is_active FROM users WHERE id = $1', [
+        decoded.sub,
+      ]);
+    }
     const row = userRes.rows[0];
     if (!row || !row.is_active) {
       return next(

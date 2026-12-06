@@ -19,7 +19,7 @@ const addressSchema = z.object({
 });
 
 export default function CheckoutPage() {
-  const { user, cart, refreshCart, notify } = useApp();
+  const { user, cart, clearCartBackup, refreshCart, notify } = useApp();
   const router = useRouter();
 
   const [fullName, setFullName] = useState(user?.fullName || '');
@@ -89,9 +89,15 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           shippingAddress: parsed.data,
           shippingMethod,
+          promoCode: cart?.promoCode || null,
+          items: cart?.items.map((i) => ({
+            variantId: i.variant_id,
+            quantity: i.quantity,
+          })),
           autoCaptureSandbox: false,
         }),
       });
+      clearCartBackup();
       refreshCart();
       setPendingOrder({
         id: res.order.id,

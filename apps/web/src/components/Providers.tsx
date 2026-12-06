@@ -89,6 +89,8 @@ interface AppContextValue {
   cart: CartResponse | undefined;
   cartCount: number;
   addToCart: (variantId: string, quantity?: number) => Promise<void>;
+  setCartData: (data: CartResponse) => void;
+  clearCartBackup: () => void;
   refreshCart: () => void;
   notify: (text: string, tone?: 'success' | 'error' | 'info') => void;
 }
@@ -124,9 +126,48 @@ function AppStateProvider({ children }: { children: React.ReactNode }) {
       .finally(() => setAuthLoading(false));
   }, []);
 
+  const saveCartBackup = useCallback((data: CartResponse) => {
+    if (typeof window === 'undefined') return;
+    try {
+      const compact = data.items.map((i) => ({
+        variantId: i.variant_id,
+        quantity: i.quantity,
+      }));
+      localStorage.setItem('ms_cart_backup', JSON.stringify(compact));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
+
   const cartQuery = useQuery({
     queryKey: ['cart', user?.id ?? 'guest'],
-    queryFn: () => apiFetch<CartResponse>('/cart'),
+    queryFn: async () => {
+      const data = await apiFetch<CartResponse>('/cart');
+      if (data.items.length === 0 && typeof window !== 'undefined') {
+        try {
+          const raw = localStorage.getItem('ms_cart_backup');
+          const backup = raw
+            ? (JSON.parse(raw) as Array<{ variantId: string; quantity: number }>)
+            : [];
+          if (backup.length > 0) {
+            let latest = data;
+            for (const item of backup) {
+              latest = await apiFetch<CartResponse>('/cart/items', {
+                method: 'POST',
+                body: JSON.stringify({
+                  variantId: item.variantId,
+                  quantity: item.quantity,
+                }),
+              });
+            }
+            return latest;
+          }
+        } catch {
+          // Ignore restore error
+        }
+      }
+      return data;
+    },
     staleTime: 10_000,
   });
 
@@ -199,16 +240,30 @@ function AppStateProvider({ children }: { children: React.ReactNode }) {
     notify('Signed out cleanly', 'info');
   }, [notify, refreshCart]);
 
+  const setCartData = useCallback(
+    (data: CartResponse) => {
+      qc.setQueryData(['cart', user?.id ?? 'guest'], data);
+      saveCartBackup(data);
+    },
+    [qc, saveCartBackup, user?.id]
+  );
+
+  const clearCartBackup = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('ms_cart_backup');
+    }
+  }, []);
+
   const addToCart = useCallback(
     async (variantId: string, quantity = 1) => {
-      await apiFetch<CartResponse>('/cart/items', {
+      const updated = await apiFetch<CartResponse>('/cart/items', {
         method: 'POST',
         body: JSON.stringify({ variantId, quantity }),
       });
-      refreshCart();
+      setCartData(updated);
       notify('Added to bag', 'success');
     },
-    [notify, refreshCart]
+    [notify, setCartData]
   );
 
   const cartCount =
@@ -225,6 +280,8 @@ function AppStateProvider({ children }: { children: React.ReactNode }) {
         cart: cartQuery.data,
         cartCount,
         addToCart,
+        setCartData,
+        clearCartBackup,
         refreshCart,
         notify,
       }}

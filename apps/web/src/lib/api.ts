@@ -27,7 +27,11 @@ export function getGuestCartSession(): string {
   if (typeof window === 'undefined') return '';
   let tok = localStorage.getItem(GUEST_CART_KEY);
   if (!tok) {
-    tok = `guest_${crypto.randomUUID()}`;
+    const rand =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    tok = `guest_${rand}`;
     localStorage.setItem(GUEST_CART_KEY, tok);
   }
   return tok;
@@ -115,6 +119,9 @@ export async function apiFetch<T>(
     const nextToken = await refreshAccessToken();
     if (nextToken) {
       headers.set('Authorization', `Bearer ${nextToken}`);
+      res = await fetch(`${API_URL}${path}`, { ...options, headers });
+    } else if (path.startsWith('/cart') || path.startsWith('/catalog')) {
+      headers.delete('Authorization');
       res = await fetch(`${API_URL}${path}`, { ...options, headers });
     }
   }

@@ -347,6 +347,13 @@ describe('MarketSphere Commerce Backend & Concurrency Suite', () => {
       (i: { sku: string }) => i.sku === 'AA-GAN140-STN'
     );
 
+    // Seller One lists their orders (verifies no JSON DISTINCT error)
+    const sellerOrders = await request(app)
+      .get('/api/v1/orders')
+      .set('Authorization', `Bearer ${sellerOne.accessToken}`);
+    expect(sellerOrders.status).toBe(200);
+    expect(sellerOrders.body.orders.length).toBeGreaterThanOrEqual(1);
+
     // Seller One ships only their item -> partially_shipped
     const shipRes = await request(app)
       .post(`/api/v1/orders/${orderId}/shipments`)

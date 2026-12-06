@@ -3,12 +3,12 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
-import { useApp } from '@/components/Providers';
+import { useApp, type CartResponse } from '@/components/Providers';
 import { apiFetch } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 
 export default function CartPage() {
-  const { cart, refreshCart, notify, user } = useApp();
+  const { cart, setCartData, notify, user } = useApp();
   const [promoCode, setPromoCode] = useState(cart?.promoCode || '');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [applyingPromo, setApplyingPromo] = useState(false);
@@ -16,11 +16,11 @@ export default function CartPage() {
   const updateQty = async (variantId: string, quantity: number) => {
     setBusyId(variantId);
     try {
-      await apiFetch(`/cart/items/${variantId}`, {
+      const updated = await apiFetch<CartResponse>(`/cart/items/${variantId}`, {
         method: 'PATCH',
         body: JSON.stringify({ quantity }),
       });
-      refreshCart();
+      setCartData(updated);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not update quantity', 'error');
     } finally {
@@ -32,11 +32,11 @@ export default function CartPage() {
     e.preventDefault();
     setApplyingPromo(true);
     try {
-      await apiFetch('/cart/promo', {
+      const updated = await apiFetch<CartResponse>('/cart/promo', {
         method: 'POST',
         body: JSON.stringify({ code: promoCode.trim() || null }),
       });
-      refreshCart();
+      setCartData(updated);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Unable to apply code', 'error');
     } finally {

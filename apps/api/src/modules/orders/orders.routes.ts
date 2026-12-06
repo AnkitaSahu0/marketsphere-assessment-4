@@ -47,7 +47,7 @@ router.get('/', requireAuth, async (req, res, next) => {
 
     if (role === 'seller') {
       const orders = await db.query(
-        `SELECT DISTINCT o.id, o.order_number, o.status, o.created_at,
+        `SELECT o.id, o.order_number, o.status, o.created_at,
                 o.shipping_method, o.shipping_address,
                 (
                   SELECT json_agg(json_build_object(
@@ -65,8 +65,10 @@ router.get('/', requireAuth, async (req, res, next) => {
                   WHERE oi.order_id = o.id AND oi.seller_id = $1
                 ) AS items
          FROM orders o
-         JOIN order_items oi2 ON oi2.order_id = o.id
-         WHERE oi2.seller_id = $1
+         WHERE EXISTS (
+           SELECT 1 FROM order_items oi2
+           WHERE oi2.order_id = o.id AND oi2.seller_id = $1
+         )
          ORDER BY o.created_at DESC`,
         [req.user!.sellerId]
       );
