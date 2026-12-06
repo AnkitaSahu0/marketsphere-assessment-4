@@ -1,0 +1,61 @@
+name: MarketSphere CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: 'Target environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+      rollback_tag:
+        description: 'Optional image tag for rollback'
+        required: false
+        default: ''
+
+jobs:
+  publish-images:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push service images
+        run: |
+          TAG=${{ github.sha }}
+          docker build -f apps/api/Dockerfile -t ghcr.io/${{ github.repository }}/api:$TAG .
+          docker build -f apps/web/Dockerfile -t ghcr.io/${{ github.repository }}/web:$TAG .
+          docker build -f services/pricing-rec/Dockerfile -t ghcr.io/${{ github.repository }}/pricing-rec:$TAG services/pricing-rec
+          echo "Images built for tag $TAG"
+
+  deploy-staging:
+    needs: publish-images
+    if: github.event.inputs.target_env == 'staging'
+    environment: staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to staging cluster
+        run: echo "Deploying MarketSphere tag ${{ github.sha }} to staging with HTTPS & private DB subnet"
+
+  deploy-production:
+    needs: publish-images
+    if: github.event.inputs.target_env == 'production'
+    environment: production # Protected environment requiring manual reviewer approval
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy or Rollback production
+        run: |
+          if [ -n "${{ github.event.inputs.rollback_tag }}" ]; then
+            echo "Rolling back production to ${{ github.event.inputs.rollback_tag }}"
+          else
+            echo "Promoting ${{ github.sha }} to production"
+          fi

@@ -1,0 +1,7 @@
+# MarketSphere Code Owners (Assessment 10)
+* @marketsphere/platform-leads
+/apps/api/db/migrations/ @marketsphere/db-reviewers @marketsphere/platform-leads
+/apps/api/src/modules/checkout/ @marketsphere/payments-security
+/apps/api/src/modules/payments/ @marketsphere/payments-security
+/services/pricing-rec/ @marketsphere/data-pricing
+/.github/workflows/ @marketsphere/devops

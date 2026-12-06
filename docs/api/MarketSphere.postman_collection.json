@@ -1,0 +1,87 @@
+{
+  "info": {
+    "name": "MarketSphere Commerce API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Postman collection for MarketSphere Multi-Vendor Commerce, Inventory & Order Platform (Assessment 13)"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api/v1" },
+    { "key": "accessToken", "value": "" },
+    { "key": "orderId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"maya.lin@marketsphere.io\",\n  \"password\": \"Customer#Sphere2026!\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Catalog - Discover Products",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/catalog/products?category=audio&sort=featured"
+      }
+    },
+    {
+      "name": "Catalog - Recommendations (FastAPI)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/catalog/recommendations?limit=4"
+      }
+    },
+    {
+      "name": "Cart - View & Evaluate Pricing",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/cart"
+      }
+    },
+    {
+      "name": "Checkout - Reserve Stock & Create Order",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "pm-checkout-{{$guid}}" }
+        ],
+        "url": "{{baseUrl}}/checkout",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"shippingAddress\": {\n    \"fullName\": \"Maya Lin\",\n    \"line1\": \"420 Mercer Street\",\n    \"city\": \"Seattle\",\n    \"state\": \"WA\",\n    \"postalCode\": \"98109\",\n    \"country\": \"US\"\n  },\n  \"shippingMethod\": \"standard\",\n  \"autoCaptureSandbox\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "Payments - Sandbox Confirm",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/payments/sandbox-confirm",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"orderId\": \"{{orderId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Orders - List Role-Scoped Orders",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/orders"
+      }
+    }
+  ]
+}
