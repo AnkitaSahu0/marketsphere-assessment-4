@@ -3,6 +3,7 @@
   "services": {
     "web": {
       "root": "apps/web",
+      "framework": "nextjs",
       "bindings": [
         {
           "type": "service",
@@ -14,6 +15,7 @@
     },
     "api": {
       "root": "apps/api",
+      "framework": "express",
       "entrypoint": "src/server.ts",
       "bindings": [
         {
@@ -26,6 +28,7 @@
     },
     "pricing": {
       "root": "services/pricing-rec",
+      "framework": "fastapi",
       "entrypoint": "app/main.py"
     }
   },
